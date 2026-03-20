@@ -85,6 +85,12 @@
  * The module control the driver current limitation through two digital
  * lines of the control BUS 
  * 
+ * ### Motor Performances
+ * 
+ * + MOTOR PN: VSM20L-048S-0508-32-01
+ * + mm PER STEP = 0.0508 
+ * 
+ * 
  */
 
         /// This enumeration type defines the Motor Current Limit levels
@@ -175,6 +181,7 @@
             int id;     //!< Motor Id 
             unsigned short steps;  //!< Number of steps executed in the current positioning
             unsigned short target_steps;   //!< This is the target position
+            unsigned short zero_steps;     //!< This is the number of steps to get the zero position (zero offset))
             bool step_polarity;//!< This is the status of the STEP output pin
 
             // Ramp implementation

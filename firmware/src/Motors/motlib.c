@@ -348,6 +348,7 @@ void activationInitialize(MOTOR_STRUCT_t* pMotor, bool start_tc){
 
     pMotor->command_running = true;
     pMotor->command_error = 0;
+    pMotor->steps = 0;
     
     if(!start_tc) return;
     

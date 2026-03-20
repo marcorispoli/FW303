@@ -5,7 +5,12 @@
 #include "format_collimation.h"
 #include "../Protocol/protocol.h"
 
-
+/*
+ * Motori controllati con 16 micro-step
+ * 1 STEP = 0.0508mm;
+ * 1 Unit = 3.175 um;
+ */
+#define um_PER_PULSE    3.175 
 #define TC1_BASE_CLOCK 3000000  // TC1 module clock source (verify in the MCC configuration))
 #define TC1_FREQ 96000          // TC1 scaled period
 
@@ -35,6 +40,12 @@
 
 #define MAX_LR_STEPS_SUM 10000 // The maximum sum from the positions to prevent left and right contact
 #define MAX_LR_STEPS 8000     // The maximum position for both left and right
+
+#define LEFT_ZERO_STEPS     630 // About 2mm -> 2000 / 3.175
+#define RIGHT_ZERO_STEPS    630 // About 2mm -> 2000 / 3.175
+#define BACK_ZERO_STEPS 0 
+#define FRONT_ZERO_STEPS 0 
+#define TRAP_ZERO_STEPS 0 
 
 static bool command_activated = false;
 static int  current_index = -1;
@@ -78,6 +89,7 @@ void formatInit(void){
     leftMotorStruct.command_running = false;
     leftMotorStruct.command_error = 0;
     leftMotorStruct.command_sequence = 0;
+    leftMotorStruct.zero_steps = LEFT_ZERO_STEPS;
        
     rightMotorStruct.run_period = STEPs_TO_PERIOD(SPEED_LR_STEP_PER_SEC, LR_STEPPING_MODE);
     rightMotorStruct.init_period = STEPs_TO_PERIOD(INIT_SPEED_LR_STEP_PER_SEC, LR_STEPPING_MODE);
@@ -88,6 +100,7 @@ void formatInit(void){
     rightMotorStruct.command_running = false;
     rightMotorStruct.command_error = 0;
     rightMotorStruct.command_sequence = 0;
+    rightMotorStruct.zero_steps = RIGHT_ZERO_STEPS;
     
     backMotorStruct.run_period = STEPs_TO_PERIOD(SPEED_BACK_STEP_PER_SEC, BACK_STEPPING_MODE);
     backMotorStruct.init_period = STEPs_TO_PERIOD(INIT_SPEED_BACK_STEP_PER_SEC, BACK_STEPPING_MODE);
@@ -98,6 +111,7 @@ void formatInit(void){
     backMotorStruct.command_running = false;
     backMotorStruct.command_error = 0;
     backMotorStruct.command_sequence = 0;
+    backMotorStruct.zero_steps = BACK_ZERO_STEPS;
     
     frontMotorStruct.run_period = STEPs_TO_PERIOD(SPEED_FRONT_STEP_PER_SEC, FRONT_STEPPING_MODE);
     frontMotorStruct.init_period = STEPs_TO_PERIOD(INIT_SPEED_FRONT_STEP_PER_SEC, FRONT_STEPPING_MODE);
@@ -108,6 +122,7 @@ void formatInit(void){
     frontMotorStruct.command_running = false;
     frontMotorStruct.command_error = 0;
     frontMotorStruct.command_sequence = 0;
+    frontMotorStruct.zero_steps = FRONT_ZERO_STEPS;
     
     trapMotorStruct.run_period = STEPs_TO_PERIOD(SPEED_TRAP_STEP_PER_SEC, TRAP_STEPPING_MODE);
     trapMotorStruct.init_period = STEPs_TO_PERIOD(INIT_SPEED_TRAP_STEP_PER_SEC, TRAP_STEPPING_MODE);
@@ -118,6 +133,7 @@ void formatInit(void){
     trapMotorStruct.command_running = false;
     trapMotorStruct.command_error = 0;
     trapMotorStruct.command_sequence = 0;
+    trapMotorStruct.zero_steps = TRAP_ZERO_STEPS;
     
     // Disables all the motors
     motorDisable(&leftMotorStruct);
@@ -255,35 +271,16 @@ void motorPositioning(MOTOR_STRUCT_t* pMotor){
 
    switch(pMotor->command_sequence){
        
-       case 1:// Waits the Motor has been actually latched            
-            if(!isLatched(pMotor)) return ;
-
-            // Home position reached
-            if(optoGet(pMotor)){                
-                pMotor->command_sequence++;
-                return ;
-            }
-           
-            // Steps
-            motorStep(pMotor, true);
-           
-            // Handling a timeout here  
-            return ;
-           
-       case 2: // Prepares for the In-field activation
-           
-           // Initializes the ramp
+       case 1: // Prepares for In-Field 
             pMotor->time_count = 0; 
-            pMotor->period = pMotor->init_period;
-            
+            pMotor->period = pMotor->init_period;            
             motorOn(pMotor, MOT_TORQUE_HIGH, pMotor->direction_field );                        
-            pMotor->steps = 0; // Reset the steps to be counted for the target
-            
+            pMotor->steps = 0; // Reset the steps to be counted for the target            
             pMotor->command_sequence++;
             return ;
-       
-       case 3: // Waits to exit from the photocell
-            if(!isLatched(pMotor)) return ;
+            
+       case 2: // Steps until the photocell is released
+          if(!isLatched(pMotor)) return ;
             
             if(!optoGet(pMotor)){
                 pMotor->command_sequence++;
@@ -292,14 +289,46 @@ void motorPositioning(MOTOR_STRUCT_t* pMotor){
             }
             
             // Steps
-            motorStep(pMotor, true);
-            
-            // Handle a timeout here
-            
+            motorStep(pMotor, true);           
             return ;
-            
-       case 4: // Steps to the requested target
-            
+        
+       case 3: // Prepares for home direction
+            pMotor->time_count = 0; 
+            pMotor->period = pMotor->init_period;            
+            motorOn(pMotor, MOT_TORQUE_HIGH, pMotor->direction_home);                        
+            pMotor->steps = 0; // Reset the steps to be counted for the target
+            pMotor->command_sequence++;
+            return;
+           
+        case 4:// Now can get back to find the controlled zero position
+            if(!isLatched(pMotor)) return ;
+
+            // Photocell engaged: counts the zero offset
+            if(optoGet(pMotor)){                
+                if(pMotor->steps >= pMotor->zero_steps){
+                    pMotor->command_sequence++;
+                    return ;
+                }
+                motorStep(pMotor, true);
+                return;
+            }
+           
+            // Steps
+            motorStep(pMotor, true);
+            pMotor->steps = 0;
+            return ;
+           
+       case 5: // Prepares for the In-field activation           
+            pMotor->time_count = 0; 
+            pMotor->period = pMotor->init_period;            
+            motorOn(pMotor, MOT_TORQUE_HIGH, pMotor->direction_field );                        
+            pMotor->steps = 0; // Reset the steps to be counted for the target            
+            pMotor->command_sequence++;
+            return ;
+                   
+       case 6: // Steps to the requested target In Field
+            if(!isLatched(pMotor)) return ;
+       
             // Command successfully completed
             if(pMotor->steps >= pMotor->target_steps){
                 pMotor->command_sequence++;
@@ -309,22 +338,21 @@ void motorPositioning(MOTOR_STRUCT_t* pMotor){
             // Steps
             motorStep(pMotor, true);
             
-            
            // Handles a timeout here
 
             return ;
            
-           default:
-                pMotor->command_sequence++;
+        default:
+            pMotor->command_sequence++;
            
-                // Keeps the torque to dissipate the rotating energy inertia
-                if(pMotor->command_sequence > 500){
+            // Keeps the torque to dissipate the rotating energy inertia
+            if(pMotor->command_sequence > 500){
                      motorDisable(pMotor);
                      pMotor->command_error = 0;
                      pMotor->command_running = false;
                      pMotor->command_sequence = 0;
-                }
-                return;                       
+            }
+            return;                       
    }
    
    // Invalid condition
