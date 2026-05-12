@@ -22,6 +22,10 @@
 
 static uint8_t trigger_time = 0;
 
+#define BUTTON_TEST_LED_PERIOD 20
+static bool button_test_activated = false;
+static int  button_test_led_15ms_period = BUTTON_TEST_LED_PERIOD;
+
 #define _1024_ms_TriggerTime 0x1
 #define _7820_us_TriggerTime 0x2
 #define _15_64_ms_TriggerTime 0x4
@@ -75,7 +79,9 @@ int main ( void )
         if(trigger_time & _1024_ms_TriggerTime){
             trigger_time &=~ _1024_ms_TriggerTime;            
             light1sLoop();            
-            VITALITY_LED_Toggle();
+            
+            // Vitality led without a running test
+            if(!button_test_activated) VITALITY_LED_Toggle();
             
         }        
  
@@ -89,6 +95,18 @@ int main ( void )
         if(trigger_time & _15_64_ms_TriggerTime){
             trigger_time &=~ _15_64_ms_TriggerTime;      
             XrayTubeLoop();
+            
+            // Vitality test during a running test
+            if(button_test_activated){
+                if(button_test_led_15ms_period){
+                    button_test_led_15ms_period--;
+                    if(!button_test_led_15ms_period){
+                        button_test_led_15ms_period = BUTTON_TEST_LED_PERIOD;
+                        VITALITY_LED_Toggle();
+                    }
+                }
+                   
+            }
  
         }
     }
@@ -99,80 +117,122 @@ int main ( void )
 }
 
 void manageTestButton(void){
-     return;
      
     unsigned char test_case = 0;
-    static bool activated = false;
-    static bool toggle_light = false;
     
-    int steps;
-    
+    static bool light_stat = false;
+    static int  filter_slot = 0;
+    static bool format_stat = false;
     
     if(uC_SW2_Get()) test_case|=0x4;
     if(uC_SW3_Get()) test_case|=0x2;
     if(uC_SW1_Get()) test_case|=0x1;
     
-    if(uC_TEST_PUSH_Get() == activated) return;
+    if(uC_TEST_PUSH_Get() == button_test_activated) return;    
+    button_test_activated = uC_TEST_PUSH_Get();
     
-    activated = uC_TEST_PUSH_Get();
-    
-    if(activated){ 
-     //   toggle_light = !toggle_light;
-        if(isLightOn()){
-            lightActivation(false);
-        }else{
-            timeLightActivation(true, 360);
-        }
-    }
-   
-    
-    if(toggle_light){
-        timeLightActivation(true, 20);
-    }else{
+    // Spegne tutti i motori e il led al rilascio del pulsante
+    if(!button_test_activated){
+        abortMirror();
+        abortFilter();
+        abortFormat();
         lightActivation(false);
-    }
-    return;
-    
-    
-    if(test_case == 0){
-        if(activated){
-            activateMotor(0, &rightMotorStruct);
-            activateMotor(0, &leftMotorStruct);
-            activateMotor(0, &frontMotorStruct);
-            activateMotor(0, &backMotorStruct);
-            activateMotor(0, &mirrorMotorStruct);
-        }else abortActivation();
+        manualFanActivation(false);
         return;
     }
     
-    if(test_case & 0x1){
-        steps = 5000;
-        if(activated){
-            activateMotor(steps, &rightMotorStruct);
-            activateMotor(steps, &leftMotorStruct);
-            activateMotor(steps, &frontMotorStruct);
-            activateMotor(steps, &backMotorStruct);
-        }else abortActivation();       
-    }
-    
-    if(test_case & 0x2){
-        steps = 5000;
-        if(activated){
-            activateMotor(steps, &mirrorMotorStruct);
-        }else abortActivation();       
-    }
-    
-    if(test_case & 0x4){
-        if(activated){
-            activateFilter(0, true);
-            //if(SystemStatusRegister.format_filter_activity == FORMAT_SELECTED){
-            //    activateFilter((SystemStatusRegister.format_filter_index+1)%5);
-            //}else activateFilter(0);
-        }else abortFilter();      
+    // Attivazione dei filtri in sequenza
+    if(test_case == 0){
+        activateFilter(filter_slot, true);
+        filter_slot++;
+        if (filter_slot>4) filter_slot = 0;
         
+        return;
     }
-
     
+    // Attivazione Mirror e specchio
+    if(test_case == 0x1){
+        if(light_stat){ 
+            activateManualMirror(4000);
+            lightActivation(true);
+        }else {
+            activateManualMirror(0);
+            lightActivation(false);
+        }
+        
+        light_stat = ! light_stat;
+        return;
+    }
+    
+    // Attivazione Formato totale
+    if(test_case == 0x2){
+        if(format_stat){ 
+            activateManualFormatCollimation(500, 2000, 3000, 3000,0);
+            
+        }else {
+            activateManualFormatCollimation(0, 0, 0, 0, 0);
+        }
+        
+        format_stat = ! format_stat;
+        return;
+    }   
+    
+    // Front
+    if(test_case == 0x3){
+        if(format_stat){ 
+            activateManualFormatCollimation(500, 0, 0, 0,0);
+            
+        }else {
+            activateManualFormatCollimation(0, 0, 0, 0, 0);
+        }
+        
+        format_stat = ! format_stat;
+        return;
+    }
+    
+    // Back
+    if(test_case == 0x4){
+        if(format_stat){ 
+            activateManualFormatCollimation(0, 2000, 0, 0,0);
+            
+        }else {
+            activateManualFormatCollimation(0, 0, 0, 0, 0);
+        }
+        
+        format_stat = ! format_stat;
+        return;
+    }
+    
+    // Left
+    if(test_case == 0x5){
+        if(format_stat){ 
+            activateManualFormatCollimation(0, 0, 3000, 0,0);
+            
+        }else {
+            activateManualFormatCollimation(0, 0, 0, 0, 0);
+        }
+        
+        format_stat = ! format_stat;
+        return;
+    }
+    
+    // Right
+    if(test_case == 0x6){
+        if(format_stat){ 
+            activateManualFormatCollimation(0, 0, 0, 3000,0);
+            
+        }else {
+            activateManualFormatCollimation(0, 0, 0, 0, 0);
+        }
+        
+        format_stat = ! format_stat;
+        return;
+    }
+    
+    // Fan
+    if(test_case == 0x7){
+        manualFanActivation(true);
+    }
 }
 /** @}*/
 /*******************************************************************************

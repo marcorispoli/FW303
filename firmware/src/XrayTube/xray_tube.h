@@ -50,7 +50,7 @@
         
         ext void XrayTubeInit(void);
         ext void XrayTubeLoop(void);
-        
+        ext void manualFanActivation(bool stat);
         
         
     /** @}*/ // xrayApiModule

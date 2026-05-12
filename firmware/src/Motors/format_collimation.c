@@ -145,6 +145,46 @@ void formatInit(void){
     return;
 }
 
+_MOTOR_COMMAND_RETURN_t activateManualFormatCollimation(int front, int back, int left, int right,int trap){
+    
+    // A command is executing
+    if(command_activated) return MOT_RET_ERR_BUSY;    
+    
+    leftMotorStruct.target_steps = left;
+    rightMotorStruct.target_steps = right;
+    frontMotorStruct.target_steps = front;
+    backMotorStruct.target_steps = back;
+    trapMotorStruct.target_steps = trap;
+    
+    /*
+    // Verify the target validity
+    if(leftMotorStruct.target_steps > MAX_LR_STEPS) leftMotorStruct.target_steps = MAX_LR_STEPS;
+    if(rightMotorStruct.target_steps > MAX_LR_STEPS) rightMotorStruct.target_steps = MAX_LR_STEPS;
+    if((leftMotorStruct.target_steps + rightMotorStruct.target_steps) > MAX_LR_STEPS_SUM){
+        leftMotorStruct.target_steps -= (leftMotorStruct.target_steps + rightMotorStruct.target_steps - MAX_LR_STEPS_SUM)/2;
+        rightMotorStruct.target_steps -= (leftMotorStruct.target_steps + rightMotorStruct.target_steps - MAX_LR_STEPS_SUM)/2;  
+    }
+    */
+    
+    // Init command flag
+    command_activated = true;
+    current_index = -1;
+    target_index = -1;
+    
+    // Updates the Status register
+    SystemStatusRegister.format_2d_activity = FORMAT_EXECUTING;
+    SystemStatusRegister.format_selected_index = target_index;
+    encodeStatusRegister(&SystemStatusRegister);
+        
+    // Initializes the position procedures
+    activationInitialize(&leftMotorStruct, false);
+    activationInitialize(&rightMotorStruct, false);
+    activationInitialize(&backMotorStruct, false);
+    activationInitialize(&frontMotorStruct, true); // L'ultimo attiva il timer
+    //activationInitialize(&trapMotorStruct, true);
+    
+    return MOT_RET_STARTED;
+}
 
 _MOTOR_COMMAND_RETURN_t activateFormatCollimation(int index){
     
@@ -177,13 +217,13 @@ _MOTOR_COMMAND_RETURN_t activateFormatCollimation(int index){
     SystemStatusRegister.format_selected_index = target_index;
     encodeStatusRegister(&SystemStatusRegister);
         
-    // Initializes the position procedures
+   // Initializes the position procedures
     activationInitialize(&leftMotorStruct, false);
     activationInitialize(&rightMotorStruct, false);
     activationInitialize(&backMotorStruct, false);
-    activationInitialize(&leftMotorStruct, false);
-    activationInitialize(&frontMotorStruct, true);
+    activationInitialize(&frontMotorStruct, true); // L'ultimo attiva il timer
     //activationInitialize(&trapMotorStruct, true);
+    
     
     return MOT_RET_STARTED;
 }
@@ -362,4 +402,47 @@ void motorPositioning(MOTOR_STRUCT_t* pMotor){
     pMotor->command_sequence = 0;
     return ;
 
+}
+
+void abortFormat(void){
+    
+    TC1_CompareStop(); 
+    
+    leftMotorStruct.command_running = false;
+    leftMotorStruct.command_error = 0;
+    leftMotorStruct.command_sequence = 0;
+    
+    rightMotorStruct.command_running = false;
+    rightMotorStruct.command_error = 0;
+    rightMotorStruct.command_sequence = 0;
+    
+    backMotorStruct.command_running = false;
+    backMotorStruct.command_error = 0;
+    backMotorStruct.command_sequence = 0;
+    
+    frontMotorStruct.command_running = false;
+    frontMotorStruct.command_error = 0;
+    frontMotorStruct.command_sequence = 0;
+    
+    trapMotorStruct.command_running = false;
+    trapMotorStruct.command_error = 0;
+    trapMotorStruct.command_sequence = 0;
+
+    motorDisable(&leftMotorStruct);
+    motorDisable(&rightMotorStruct);
+    motorDisable(&backMotorStruct);
+    motorDisable(&frontMotorStruct);
+    motorDisable(&trapMotorStruct);
+    
+    current_index = -1;
+    target_index = -1;
+    command_activated = false;
+    
+    // Updates the Status register
+    SystemStatusRegister.format_2d_activity = FORMAT_UNDEFINED;
+    SystemStatusRegister.format_selected_index = target_index;
+    encodeStatusRegister(&SystemStatusRegister);
+    
+    MET_Can_Protocol_returnCommandError(ERROR_IN_FORMAT_POSITIONING);
+    
 }

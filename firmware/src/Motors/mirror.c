@@ -76,6 +76,32 @@ void mirrorInit(void){
     return;
 }
 
+_MOTOR_COMMAND_RETURN_t activateManualMirror(int steps){
+    
+    
+    // A command is executing
+    if(command_activated) return MOT_RET_ERR_BUSY;    
+    if(steps < 0) steps = 0;
+    
+    // Set the steps
+    mirrorMotorStruct.target_steps = steps;
+    
+    // Init command flag
+    command_activated = true;
+    current_index = -1;
+    
+    if(steps)  target_index = 1;
+    else target_index = 0;
+    
+    // Updates the Status register
+    SystemStatusRegister.format_mirror_activity = FORMAT_EXECUTING;
+    SystemStatusRegister.in_field_position = target_index;
+    encodeStatusRegister(&SystemStatusRegister);
+     
+    // Initializes the position procedures
+    activationInitialize(&mirrorMotorStruct, true);
+    return MOT_RET_STARTED;
+}
 
 _MOTOR_COMMAND_RETURN_t activateMirror(int index){
     
@@ -320,3 +346,29 @@ void timeLightActivation(bool status, int timer){
 bool isLightOn(void){
     return lightStruct.status;
 }
+
+void abortMirror(void){
+    
+    TC3_CompareStop(); 
+    
+    mirrorMotorStruct.command_running = false;
+    mirrorMotorStruct.command_error = 0;
+    mirrorMotorStruct.command_sequence = 0;
+    
+
+    motorDisable(&mirrorMotorStruct);
+    
+    current_index = -1;
+    target_index = -1;
+    command_activated = false;
+    
+    // Updates the Status register
+    SystemStatusRegister.format_mirror_activity = FORMAT_UNDEFINED;
+    SystemStatusRegister.in_field_position = target_index;
+    encodeStatusRegister(&SystemStatusRegister);
+    
+    
+    MET_Can_Protocol_returnCommandError(ERROR_IN_MIRROR_POSITIONING);
+    
+}
+

@@ -226,7 +226,7 @@
         
         ext void activationInitialize(MOTOR_STRUCT_t* pMotor, bool start_tc);
         
-        ext void abortActivation(void);
+        
         ext _MOTOR_COMMAND_RETURN_t activateMotor(unsigned short steps, MOTOR_STRUCT_t* pMotor);
   
     

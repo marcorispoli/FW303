@@ -375,47 +375,6 @@ _MOTOR_COMMAND_RETURN_t activateMotor(unsigned short steps, MOTOR_STRUCT_t* pMot
     return MOT_RET_STARTED;
 }
 
-void abortActivation(void){
-    
-    TC1_CompareStop(); 
-    
-    TC3_CompareStop(); 
-    
-    leftMotorStruct.command_running = false;
-    leftMotorStruct.command_error = 0;
-    leftMotorStruct.command_sequence = 0;
-    
-    rightMotorStruct.command_running = false;
-    rightMotorStruct.command_error = 0;
-    rightMotorStruct.command_sequence = 0;
-    
-    backMotorStruct.command_running = false;
-    backMotorStruct.command_error = 0;
-    backMotorStruct.command_sequence = 0;
-    
-    frontMotorStruct.command_running = false;
-    frontMotorStruct.command_error = 0;
-    frontMotorStruct.command_sequence = 0;
-    
-    trapMotorStruct.command_running = false;
-    trapMotorStruct.command_error = 0;
-    trapMotorStruct.command_sequence = 0;
-   
-    mirrorMotorStruct.command_running = false;
-    mirrorMotorStruct.command_error = 0;
-    mirrorMotorStruct.command_sequence = 0;
-    
-    
-    // Disables all the motors
-    motorDisable(&leftMotorStruct);
-    motorDisable(&rightMotorStruct);
-    motorDisable(&backMotorStruct);
-    motorDisable(&frontMotorStruct);
-    motorDisable(&trapMotorStruct);
-    motorDisable(&mirrorMotorStruct);
-    
-    
-}
 
 void motorTestActivation(unsigned char test_case){
     static bool stat = false;

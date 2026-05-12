@@ -19,6 +19,8 @@
         ext void formatInit(void); //!< Module initialization function
         ext _MOTOR_COMMAND_RETURN_t activateFormatCollimation(int index);//!< format activation command to index 
         ext _MOTOR_COMMAND_RETURN_t activateMotorCollimation(unsigned short steps, MOTOR_STRUCT_t* pMotor);
+        ext _MOTOR_COMMAND_RETURN_t activateManualFormatCollimation(int front, int back, int left, int right,int trap);
         
+        ext void abortFormat(void);
 
 #endif // _MOT_FORMAT_H

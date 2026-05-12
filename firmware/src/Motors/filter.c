@@ -290,7 +290,6 @@ void filterPositioning(MOTOR_STRUCT_t* pMotor){
 }
 
 void abortFilter(void){
-    if(!filterMotorStruct.command_running) return;
     
     TC2_CompareStop();         
     motorDisable(&filterMotorStruct);

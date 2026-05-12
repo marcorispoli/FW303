@@ -9,6 +9,25 @@
 
 
 
+static bool manual_fan_activation_mode = false;
+
+static void tubeFanActivation(bool stat){
+    if(manual_fan_activation_mode) return;
+    
+    if(stat) FAN_ON;
+    else FAN_OFF;
+}
+
+void manualFanActivation(bool stat){
+    if(stat){
+        manual_fan_activation_mode = true;
+        FAN_ON;
+        return;
+    } 
+    
+    FAN_OFF;
+    manual_fan_activation_mode = false;
+}
 /*
  * Lookup Table 
 |	71	|	0	|
@@ -35,7 +54,7 @@
 |	187	|	105	|
  */
 void XrayTubeInit(void){
-    FAN_OFF;
+    manualFanActivation(false);
     
     SystemStatusRegister.fan_stat = 0;
     SystemStatusRegister.fan_forced = 0;
@@ -125,15 +144,15 @@ void XrayTubeLoop(void){
             
             // If the Fan is forced, the FAN is activated
             if(SystemStatusRegister.fan_forced){
-                FAN_ON;
+                tubeFanActivation(true);
                 SystemStatusRegister.fan_stat = 1;
                 encodeStatusRegister(&SystemStatusRegister);
             }else  if((t_bulb > 50) || (t_stator > 50)){ 
-                FAN_ON;
+                tubeFanActivation(true);
                 SystemStatusRegister.fan_stat = 1;
                 encodeStatusRegister(&SystemStatusRegister);
             }else if ((t_bulb < 30) && (t_stator < 30)){ 
-                FAN_OFF;
+                tubeFanActivation(false);
                 SystemStatusRegister.fan_stat = 0;
                 encodeStatusRegister(&SystemStatusRegister);
             }
@@ -144,3 +163,5 @@ void XrayTubeLoop(void){
     
    
 }
+
+
