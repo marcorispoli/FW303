@@ -186,16 +186,39 @@ _MOTOR_COMMAND_RETURN_t activateManualFormatCollimation(int front, int back, int
     return MOT_RET_STARTED;
 }
 
-_MOTOR_COMMAND_RETURN_t activateFormatCollimation(int index){
+/**
+ * This function activates the collimation format to a predefined collimation slot
+ * index, from 0 to MAX_FORMAT_INDEX. (see the MAX_FORMAT_INDEX definition)
+ * 
+ * 
+ * The method checks if the current slot is actually selected before to start:
+ * + if the *mode* parameter is set to 0, the method will not move in the case 
+ * the target slot is already selected.
+ * + if the *mode* parameter is set to 1, the command is always executed.
+ *   
+ * @param index: is the requested target slot (0:MAX_FORMAT_INDEX)
+ * @param mode: if 1, forces the command execution
+ * 
+ * @return 
+ * + MOT_RET_ERR_BUSY: a format command is running
+ * + MOT_RET_ERR_INVALID_TARGET: an invalid slot is requested
+ * + MOT_RET_STARTED: the command is correctly started
+ * + MOT_RET_IN_TARGET: the target slot is already selected
+ * 
+ */
+_MOTOR_COMMAND_RETURN_t activateFormatCollimation(int index, int mode){
+
     
-    // The current index is equal to the requested index
-    if(current_index == index) return MOT_RET_IN_TARGET;
+    if(command_activated) return MOT_RET_ERR_BUSY;    // A command is executing
+    if(index < 0) return MOT_RET_ERR_INVALID_TARGET;  // Invalid slot  
+    if(index >= MAX_FORMAT_INDEX) return MOT_RET_ERR_INVALID_TARGET;// Invalid slot  
     
-    // A command is executing
-    if(command_activated) return MOT_RET_ERR_BUSY;    
-    if(index < 0) return MOT_RET_ERR_INVALID_TARGET;    
-    if(index >= MAX_FORMAT_INDEX) return MOT_RET_ERR_INVALID_TARGET;
-    
+    // Force mode: the command is always executed
+    if(mode == 0){
+        // The current index is equal to the requested index
+        if(current_index == index) return MOT_RET_IN_TARGET;        
+    }
+        
     // Upload the target position to the motors
     if(!protocolGet2DFormat(index, &leftMotorStruct.target_steps, &rightMotorStruct.target_steps, &frontMotorStruct.target_steps, &backMotorStruct.target_steps, &trapMotorStruct.target_steps)) return MOT_RET_ERR_INVALID_TARGET;
     
