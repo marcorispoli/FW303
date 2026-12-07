@@ -364,6 +364,10 @@ void activationInitialize(MOTOR_STRUCT_t* pMotor, bool start_tc){
     return ;
 }
 
+void manualStartFormatCounter(void){
+    TC1_CompareStart();
+}
+
 _MOTOR_COMMAND_RETURN_t activateMotor(unsigned short steps, MOTOR_STRUCT_t* pMotor){
     
     if(pMotor->command_running) return MOT_RET_ERR_BUSY;

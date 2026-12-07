@@ -150,11 +150,11 @@ _MOTOR_COMMAND_RETURN_t activateManualFormatCollimation(int front, int back, int
     // A command is executing
     if(command_activated) return MOT_RET_ERR_BUSY;    
     
-    leftMotorStruct.target_steps = left;
-    rightMotorStruct.target_steps = right;
-    frontMotorStruct.target_steps = front;
-    backMotorStruct.target_steps = back;
-    trapMotorStruct.target_steps = trap;
+    if(left>=0) leftMotorStruct.target_steps = left;
+    if(right>=0) rightMotorStruct.target_steps = right;
+    if(front>=0) frontMotorStruct.target_steps = front;
+    if(back>=0) backMotorStruct.target_steps = back;
+    if(trap>=0) trapMotorStruct.target_steps = trap;
     
     /*
     // Verify the target validity
@@ -177,10 +177,11 @@ _MOTOR_COMMAND_RETURN_t activateManualFormatCollimation(int front, int back, int
     encodeStatusRegister(&SystemStatusRegister);
         
     // Initializes the position procedures
-    activationInitialize(&leftMotorStruct, false);
-    activationInitialize(&rightMotorStruct, false);
-    activationInitialize(&backMotorStruct, false);
-    activationInitialize(&frontMotorStruct, true); // L'ultimo attiva il timer
+    if(left>=0) activationInitialize(&leftMotorStruct, false);
+    if(right>=0) activationInitialize(&rightMotorStruct, false);
+    if(back>=0) activationInitialize(&backMotorStruct, false);
+    if(front>=0) activationInitialize(&frontMotorStruct, false); // L'ultimo attiva il timer
+    manualStartFormatCounter();
     //activationInitialize(&trapMotorStruct, true);
     
     return MOT_RET_STARTED;
@@ -244,7 +245,9 @@ _MOTOR_COMMAND_RETURN_t activateFormatCollimation(int index, int mode){
     activationInitialize(&leftMotorStruct, false);
     activationInitialize(&rightMotorStruct, false);
     activationInitialize(&backMotorStruct, false);
-    activationInitialize(&frontMotorStruct, true); // L'ultimo attiva il timer
+    activationInitialize(&frontMotorStruct, false); // L'ultimo attiva il timer
+    manualStartFormatCounter();
+    
     //activationInitialize(&trapMotorStruct, true);
     
     
@@ -335,16 +338,35 @@ void motorPositioning(MOTOR_STRUCT_t* pMotor){
    switch(pMotor->command_sequence){
        
        case 1: // Prepares for In-Field 
-            pMotor->time_count = 0; 
-            pMotor->period = pMotor->init_period;            
-            motorOn(pMotor, MOT_TORQUE_HIGH, pMotor->direction_field );                        
-            pMotor->steps = 0; // Reset the steps to be counted for the target            
-            pMotor->command_sequence++;
-            return ;
+           
+           // La fotocellula di zero è già ingaggiata
+           if(optoGet(pMotor)){
+               // Se i conteggi sono zero, il motore finisce qui
+               if(pMotor->target_steps == 0){
+                   pMotor->command_sequence = 20;
+                   return;
+               }
+               
+               // Deve muovere in-field fino a disgaggiare la fotocellula
+               pMotor->command_sequence = 5;
+               return;
+           }
+           
+           // Se invece si trova già in campo, prima deve rientrare
+           pMotor->command_sequence = 3;
+           return;
+           
+           pMotor->time_count = 0; 
+           pMotor->period = pMotor->init_period;            
+           motorOn(pMotor, MOT_TORQUE_HIGH, pMotor->direction_field );                        
+           pMotor->steps = 0; // Reset the steps to be counted for the target            
+           pMotor->command_sequence++;
+           return ;
             
        case 2: // Steps until the photocell is released
           if(!isLatched(pMotor)) return ;
             
+            // Fotocellula ingaggiata. VA a Infield
             if(!optoGet(pMotor)){
                 pMotor->command_sequence++;
                 pMotor->steps = 0;
@@ -368,12 +390,15 @@ void motorPositioning(MOTOR_STRUCT_t* pMotor){
 
             // Photocell engaged: counts the zero offset
             if(optoGet(pMotor)){                
-                if(pMotor->steps >= pMotor->zero_steps){
-                    pMotor->command_sequence++;
-                    return ;
-                }
-                motorStep(pMotor, true);
-                return;
+               // Se i conteggi sono zero, il motore finisce qui
+               if(pMotor->target_steps == 0){
+                   pMotor->command_sequence = 20;
+                   return;
+               }
+               
+               // Deve muovere in-field fino a disgaggiare la fotocellula
+               pMotor->command_sequence = 5;
+               return;
             }
            
             // Steps
@@ -391,8 +416,11 @@ void motorPositioning(MOTOR_STRUCT_t* pMotor){
                    
        case 6: // Steps to the requested target In Field
             if(!isLatched(pMotor)) return ;
-       
-            // Command successfully completed
+            
+            // Mantiene a zero gli step fiono alòl'uscita dalla fotocellula
+            if(optoGet(pMotor)) pMotor->steps = 0;
+            
+            // Ora conta gli step per concludere
             if(pMotor->steps >= pMotor->target_steps){
                 pMotor->command_sequence++;
                 return;

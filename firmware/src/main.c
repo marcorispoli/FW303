@@ -117,8 +117,10 @@ int main ( void )
 }
 
 void manageTestButton(void){
-     
+    static bool button_activated = false; 
     unsigned char test_case = 0;
+
+    static int count = 0;
     
     static bool light_stat = false;
     static int  filter_slot = 0;
@@ -128,11 +130,20 @@ void manageTestButton(void){
     if(uC_SW3_Get()) test_case|=0x2;
     if(uC_SW1_Get()) test_case|=0x1;
     
-    if(uC_TEST_PUSH_Get() == button_test_activated) return;    
+    
+    if(uC_TEST_PUSH_Get() != button_test_activated){
+        button_test_activated = uC_TEST_PUSH_Get();
+        count = 100;
+        return;
+    }
+    if(count){count--; return;}    
     button_test_activated = uC_TEST_PUSH_Get();
+    if(button_activated == button_test_activated) return;
+    button_activated = button_test_activated;
     
     // Spegne tutti i motori e il led al rilascio del pulsante
     if(!button_test_activated){
+        
         abortMirror();
         abortFilter();
         abortFormat();
@@ -167,10 +178,12 @@ void manageTestButton(void){
     // Attivazione Formato totale
     if(test_case == 0x2){
         if(format_stat){ 
-            activateManualFormatCollimation(500, 2000, 3000, 3000,0);
-            
+            //activateManualFormatCollimation(5000, 2000, 3000, 3000,0);
+            //activateManualFormatCollimation(0, 0, 0, 0,0);
+            activateManualFormatCollimation(-1, 0, -1, -1, -1);
         }else {
-            activateManualFormatCollimation(0, 0, 0, 0, 0);
+            activateManualFormatCollimation(0,0, 0, 0, 0);
+            //activateManualFormatCollimation(0,-1, -1, -1, -1);
         }
         
         format_stat = ! format_stat;

@@ -225,7 +225,7 @@
         ext bool optoGet(MOTOR_STRUCT_t* mot);
         
         ext void activationInitialize(MOTOR_STRUCT_t* pMotor, bool start_tc);
-        
+        ext void manualStartFormatCounter(void);
         
         ext _MOTOR_COMMAND_RETURN_t activateMotor(unsigned short steps, MOTOR_STRUCT_t* pMotor);
   
