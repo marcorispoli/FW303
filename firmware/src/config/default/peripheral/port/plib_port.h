@@ -92,14 +92,14 @@
 #define uC_OPTO_RIGHT_Get()               (((PORT_REGS->GROUP[1].PORT_IN >> 4U)) & 0x01U)
 #define uC_OPTO_RIGHT_PIN                  PORT_PIN_PB04
 
-/*** Macros for uC_OPTO_TRAP pin ***/
-#define uC_OPTO_TRAP_Set()               (PORT_REGS->GROUP[1].PORT_OUTSET = ((uint32_t)1U << 5U))
-#define uC_OPTO_TRAP_Clear()             (PORT_REGS->GROUP[1].PORT_OUTCLR = ((uint32_t)1U << 5U))
-#define uC_OPTO_TRAP_Toggle()            (PORT_REGS->GROUP[1].PORT_OUTTGL = ((uint32_t)1U << 5U))
-#define uC_OPTO_TRAP_OutputEnable()      (PORT_REGS->GROUP[1].PORT_DIRSET = ((uint32_t)1U << 5U))
-#define uC_OPTO_TRAP_InputEnable()       (PORT_REGS->GROUP[1].PORT_DIRCLR = ((uint32_t)1U << 5U))
-#define uC_OPTO_TRAP_Get()               (((PORT_REGS->GROUP[1].PORT_IN >> 5U)) & 0x01U)
-#define uC_OPTO_TRAP_PIN                  PORT_PIN_PB05
+/*** Macros for uC_OPTO_BACK pin ***/
+#define uC_OPTO_BACK_Set()               (PORT_REGS->GROUP[1].PORT_OUTSET = ((uint32_t)1U << 5U))
+#define uC_OPTO_BACK_Clear()             (PORT_REGS->GROUP[1].PORT_OUTCLR = ((uint32_t)1U << 5U))
+#define uC_OPTO_BACK_Toggle()            (PORT_REGS->GROUP[1].PORT_OUTTGL = ((uint32_t)1U << 5U))
+#define uC_OPTO_BACK_OutputEnable()      (PORT_REGS->GROUP[1].PORT_DIRSET = ((uint32_t)1U << 5U))
+#define uC_OPTO_BACK_InputEnable()       (PORT_REGS->GROUP[1].PORT_DIRCLR = ((uint32_t)1U << 5U))
+#define uC_OPTO_BACK_Get()               (((PORT_REGS->GROUP[1].PORT_IN >> 5U)) & 0x01U)
+#define uC_OPTO_BACK_PIN                  PORT_PIN_PB05
 
 /*** Macros for uC_LATCH_FRONT pin ***/
 #define uC_LATCH_FRONT_Set()               (PORT_REGS->GROUP[1].PORT_OUTSET = ((uint32_t)1U << 6U))
@@ -329,14 +329,14 @@
 #define uC_OPTO_FRONT_Get()               (((PORT_REGS->GROUP[1].PORT_IN >> 16U)) & 0x01U)
 #define uC_OPTO_FRONT_PIN                  PORT_PIN_PB16
 
-/*** Macros for uC_OPTO_BACK pin ***/
-#define uC_OPTO_BACK_Set()               (PORT_REGS->GROUP[1].PORT_OUTSET = ((uint32_t)1U << 17U))
-#define uC_OPTO_BACK_Clear()             (PORT_REGS->GROUP[1].PORT_OUTCLR = ((uint32_t)1U << 17U))
-#define uC_OPTO_BACK_Toggle()            (PORT_REGS->GROUP[1].PORT_OUTTGL = ((uint32_t)1U << 17U))
-#define uC_OPTO_BACK_OutputEnable()      (PORT_REGS->GROUP[1].PORT_DIRSET = ((uint32_t)1U << 17U))
-#define uC_OPTO_BACK_InputEnable()       (PORT_REGS->GROUP[1].PORT_DIRCLR = ((uint32_t)1U << 17U))
-#define uC_OPTO_BACK_Get()               (((PORT_REGS->GROUP[1].PORT_IN >> 17U)) & 0x01U)
-#define uC_OPTO_BACK_PIN                  PORT_PIN_PB17
+/*** Macros for uC_OPTO_TRAP pin ***/
+#define uC_OPTO_TRAP_Set()               (PORT_REGS->GROUP[1].PORT_OUTSET = ((uint32_t)1U << 17U))
+#define uC_OPTO_TRAP_Clear()             (PORT_REGS->GROUP[1].PORT_OUTCLR = ((uint32_t)1U << 17U))
+#define uC_OPTO_TRAP_Toggle()            (PORT_REGS->GROUP[1].PORT_OUTTGL = ((uint32_t)1U << 17U))
+#define uC_OPTO_TRAP_OutputEnable()      (PORT_REGS->GROUP[1].PORT_DIRSET = ((uint32_t)1U << 17U))
+#define uC_OPTO_TRAP_InputEnable()       (PORT_REGS->GROUP[1].PORT_DIRCLR = ((uint32_t)1U << 17U))
+#define uC_OPTO_TRAP_Get()               (((PORT_REGS->GROUP[1].PORT_IN >> 17U)) & 0x01U)
+#define uC_OPTO_TRAP_PIN                  PORT_PIN_PB17
 
 /*** Macros for uC_SW1 pin ***/
 #define uC_SW1_Set()               (PORT_REGS->GROUP[0].PORT_OUTSET = ((uint32_t)1U << 20U))

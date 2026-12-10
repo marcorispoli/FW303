@@ -24,6 +24,8 @@ static uint8_t trigger_time = 0;
 
 #define BUTTON_TEST_LED_PERIOD 20
 static bool button_test_activated = false;
+static bool button_command_activated = false; 
+
 static int  button_test_led_15ms_period = BUTTON_TEST_LED_PERIOD;
 
 #define _1024_ms_TriggerTime 0x1
@@ -67,12 +69,15 @@ int main ( void )
     mirrorInit();
     XrayTubeInit();
     
-    
+    // Inizializza lo stato per il riconoscimento del pulsante di test
+    button_test_activated = uC_TEST_PUSH_Get();
+            
     while ( true )
     {
         /* Maintain state machines of all polled MPLAB Harmony modules. */
         SYS_Tasks ( );
-                
+        
+        
         // Protocol management
         ApplicationProtocolLoop();
                
@@ -80,8 +85,7 @@ int main ( void )
             trigger_time &=~ _1024_ms_TriggerTime;            
             light1sLoop();            
             
-            // Vitality led without a running test
-            if(!button_test_activated) VITALITY_LED_Toggle();
+            VITALITY_LED_Toggle();
             
         }        
  
@@ -97,17 +101,18 @@ int main ( void )
             XrayTubeLoop();
             
             // Vitality test during a running test
-            if(button_test_activated){
+            
+            if(button_command_activated){
                 if(button_test_led_15ms_period){
                     button_test_led_15ms_period--;
                     if(!button_test_led_15ms_period){
                         button_test_led_15ms_period = BUTTON_TEST_LED_PERIOD;
-                        VITALITY_LED_Toggle();
+                        uC_TEST_LED_Toggle();
                     }
                 }
                    
-            }
- 
+            }else  uC_TEST_LED_Clear();
+            
         }
     }
 
@@ -117,7 +122,7 @@ int main ( void )
 }
 
 void manageTestButton(void){
-    static bool button_activated = false; 
+    
     unsigned char test_case = 0;
 
     static int count = 0;
@@ -126,43 +131,104 @@ void manageTestButton(void){
     static int  filter_slot = 0;
     static bool format_stat = false;
     
-    if(uC_SW2_Get()) test_case|=0x4;
-    if(uC_SW3_Get()) test_case|=0x2;
-    if(uC_SW1_Get()) test_case|=0x1;
+    
+    // I micro switch sono in logica inversa
+    if(!uC_SW2_Get()) test_case|=0x4;
+    if(!uC_SW3_Get()) test_case|=0x2;
+    if(!uC_SW1_Get()) test_case|=0x1;
     
     
+        
+    // Debounce del bottone di test
     if(uC_TEST_PUSH_Get() != button_test_activated){
         button_test_activated = uC_TEST_PUSH_Get();
-        count = 100;
+        count = 10;
         return;
     }
     if(count){count--; return;}    
-    button_test_activated = uC_TEST_PUSH_Get();
-    if(button_activated == button_test_activated) return;
-    button_activated = button_test_activated;
+    
+    // Se il comando era uguale alla richiesta del bottono non va avanti
+    if(button_command_activated == button_test_activated) return;    
+    button_command_activated = button_test_activated;
     
     // Spegne tutti i motori e il led al rilascio del pulsante
-    if(!button_test_activated){
-        
+    if(!button_command_activated){
         abortMirror();
         abortFilter();
         abortFormat();
+        manualFanActivation(false);
         lightActivation(false);
         manualFanActivation(false);
         return;
     }
     
-    // Attivazione dei filtri in sequenza
+    // Attivazione del formato totale
     if(test_case == 0){
-        activateFilter(filter_slot, true);
-        filter_slot++;
-        if (filter_slot>4) filter_slot = 0;
+       if(format_stat){ 
+            activateManualFormatCollimation(5000, 2000, 3000, 3000,0);            
+        }else {
+            activateManualFormatCollimation(0,0, 0, 0, 0);
+        }
         
+        format_stat = ! format_stat;
         return;
+    
+    }
+    
+    // Attivazione della lama frontale
+    if(test_case == 1){
+       if(format_stat){ 
+            activateManualFormatCollimation(5000, 0, 0, 0,0);            
+        }else {
+            activateManualFormatCollimation(0,0, 0, 0, 0);
+        }
+        
+        format_stat = ! format_stat;
+        return;
+    
+    }
+    
+     // Attivazione lama posteriore
+    if(test_case == 2){
+       if(format_stat){ 
+            activateManualFormatCollimation(0, 2000, 0, 0, 0);            
+        }else {
+            activateManualFormatCollimation(0,0, 0, 0, 0);
+        }
+        
+        format_stat = ! format_stat;
+        return;
+    
+    }
+    
+    // Attivazione della lama siistra
+    if(test_case == 3){
+       if(format_stat){ 
+            activateManualFormatCollimation(0, 0, 3000, 0,0);            
+        }else {
+            activateManualFormatCollimation(0,0, 0, 0, 0);
+        }
+        
+        format_stat = ! format_stat;
+        return;
+    
+    }
+    
+     // Attivazione della lama destra
+    if(test_case == 4){
+       if(format_stat){ 
+            activateManualFormatCollimation(0, 0, 0, 3000,0);            
+        }else {
+            activateManualFormatCollimation(0,0, 0, 0, 0);
+        }
+        
+        format_stat = ! format_stat;
+        return;
+    
     }
     
     // Attivazione Mirror e specchio
-    if(test_case == 0x1){
+    if(test_case == 0x5){
         if(light_stat){ 
             activateManualMirror(4000);
             lightActivation(true);
@@ -174,78 +240,24 @@ void manageTestButton(void){
         light_stat = ! light_stat;
         return;
     }
-    
-    // Attivazione Formato totale
-    if(test_case == 0x2){
-        if(format_stat){ 
-            //activateManualFormatCollimation(5000, 2000, 3000, 3000,0);
-            //activateManualFormatCollimation(0, 0, 0, 0,0);
-            activateManualFormatCollimation(-1, 0, -1, -1, -1);
-        }else {
-            activateManualFormatCollimation(0,0, 0, 0, 0);
-            //activateManualFormatCollimation(0,-1, -1, -1, -1);
-        }
+
+    // Attivazione dei filtri in sequenza
+    if(test_case == 6){
+        activateFilter(filter_slot, true);
+        filter_slot++;
+        if (filter_slot>4) filter_slot = 0;
         
-        format_stat = ! format_stat;
-        return;
-    }   
-    
-    // Front
-    if(test_case == 0x3){
-        if(format_stat){ 
-            activateManualFormatCollimation(500, 0, 0, 0,0);
-            
-        }else {
-            activateManualFormatCollimation(0, 0, 0, 0, 0);
-        }
-        
-        format_stat = ! format_stat;
         return;
     }
     
-    // Back
-    if(test_case == 0x4){
-        if(format_stat){ 
-            activateManualFormatCollimation(0, 2000, 0, 0,0);
-            
-        }else {
-            activateManualFormatCollimation(0, 0, 0, 0, 0);
-        }
-        
-        format_stat = ! format_stat;
-        return;
-    }
-    
-    // Left
-    if(test_case == 0x5){
-        if(format_stat){ 
-            activateManualFormatCollimation(0, 0, 3000, 0,0);
-            
-        }else {
-            activateManualFormatCollimation(0, 0, 0, 0, 0);
-        }
-        
-        format_stat = ! format_stat;
-        return;
-    }
-    
-    // Right
-    if(test_case == 0x6){
-        if(format_stat){ 
-            activateManualFormatCollimation(0, 0, 0, 3000,0);
-            
-        }else {
-            activateManualFormatCollimation(0, 0, 0, 0, 0);
-        }
-        
-        format_stat = ! format_stat;
-        return;
-    }
     
     // Fan
-    if(test_case == 0x7){
+    if(test_case == 0x7){        
         manualFanActivation(true);
     }
+    
+    return;
+    
 }
 /** @}*/
 /*******************************************************************************

@@ -312,7 +312,11 @@ void formatCallback(TC_COMPARE_STATUS status, uintptr_t context){
 }   
 
 
-
+#define FORMAT_POSITIONING_INITIAL_STEP 1
+#define FORMAT_POSITIONING_GET_TO_ZERO_STEP 5
+#define FORMAT_POSITIONING_GET_TO_INFIELD_STEP 10
+#define FORMAT_POSITIONING_GET_TO_TARGET_POSITION_STEP 15
+#define FORMAT_POSITIONING_GET_WAIT_IN_TARGET_STEP 20
 void motorPositioning(MOTOR_STRUCT_t* pMotor){   
    
     
@@ -337,107 +341,103 @@ void motorPositioning(MOTOR_STRUCT_t* pMotor){
 
    switch(pMotor->command_sequence){
        
-       case 1: // Prepares for In-Field 
+       case FORMAT_POSITIONING_INITIAL_STEP: // Prepares for In-Field 
            
            // La fotocellula di zero è già ingaggiata
            if(optoGet(pMotor)){
+
                // Se i conteggi sono zero, il motore finisce qui
                if(pMotor->target_steps == 0){
-                   pMotor->command_sequence = 20;
+                   pMotor->command_sequence = FORMAT_POSITIONING_GET_WAIT_IN_TARGET_STEP;
                    return;
                }
                
-               // Deve muovere in-field fino a disgaggiare la fotocellula
-               pMotor->command_sequence = 5;
+               // Deve muovere in-field fino a liberare la fotocellula
+               // e successivamente contare il numero di impulsi necessari
+               pMotor->command_sequence = FORMAT_POSITIONING_GET_TO_INFIELD_STEP;
                return;
            }
            
            // Se invece si trova già in campo, prima deve rientrare
-           pMotor->command_sequence = 3;
-           return;
-           
-           pMotor->time_count = 0; 
-           pMotor->period = pMotor->init_period;            
-           motorOn(pMotor, MOT_TORQUE_HIGH, pMotor->direction_field );                        
-           pMotor->steps = 0; // Reset the steps to be counted for the target            
-           pMotor->command_sequence++;
+           // con movimento in-field
+           pMotor->command_sequence = FORMAT_POSITIONING_GET_TO_ZERO_STEP;
            return ;
-            
-       case 2: // Steps until the photocell is released
-          if(!isLatched(pMotor)) return ;
-            
-            // Fotocellula ingaggiata. VA a Infield
-            if(!optoGet(pMotor)){
-                pMotor->command_sequence++;
-                pMotor->steps = 0;
-                return ;
-            }
-            
-            // Steps
-            motorStep(pMotor, true);           
-            return ;
-        
-       case 3: // Prepares for home direction
-            pMotor->time_count = 0; 
-            pMotor->period = pMotor->init_period;            
-            motorOn(pMotor, MOT_TORQUE_HIGH, pMotor->direction_home);                        
-            pMotor->steps = 0; // Reset the steps to be counted for the target
-            pMotor->command_sequence++;
-            return;
-           
-        case 4:// Now can get back to find the controlled zero position
-            if(!isLatched(pMotor)) return ;
 
-            // Photocell engaged: counts the zero offset
-            if(optoGet(pMotor)){                
-               // Se i conteggi sono zero, il motore finisce qui
-               if(pMotor->target_steps == 0){
-                   pMotor->command_sequence = 20;
-                   return;
-               }
-               
-               // Deve muovere in-field fino a disgaggiare la fotocellula
-               pMotor->command_sequence = 5;
-               return;
-            }
            
-            // Steps
-            motorStep(pMotor, true);
-            pMotor->steps = 0;
-            return ;
+       
+       case  FORMAT_POSITIONING_GET_TO_ZERO_STEP:
+           pMotor->time_count = 0; 
+           pMotor->steps = 0; // Reset the steps to be counted for the target            
+           pMotor->period = pMotor->init_period;            
+           motorOn(pMotor, MOT_TORQUE_HIGH, pMotor->direction_home );                                   
+           pMotor->command_sequence = FORMAT_POSITIONING_GET_TO_ZERO_STEP+1;
+           return ;
            
-       case 5: // Prepares for the In-field activation           
-            pMotor->time_count = 0; 
-            pMotor->period = pMotor->init_period;            
-            motorOn(pMotor, MOT_TORQUE_HIGH, pMotor->direction_field );                        
-            pMotor->steps = 0; // Reset the steps to be counted for the target            
-            pMotor->command_sequence++;
-            return ;
-                   
-       case 6: // Steps to the requested target In Field
+       case FORMAT_POSITIONING_GET_TO_ZERO_STEP+1: // Steps until the photocell is released
             if(!isLatched(pMotor)) return ;
+            pMotor->command_sequence = FORMAT_POSITIONING_GET_TO_ZERO_STEP+2;           
+            return;
+          
+       case FORMAT_POSITIONING_GET_TO_ZERO_STEP+2:                                    
+            if(!optoGet(pMotor)){ 
+                motorStep(pMotor, true);
+                return;
+            }
+
+            // Se i conteggi sono zero, il motore finisce qui
+            if(pMotor->target_steps == 0){
+                pMotor->command_sequence = FORMAT_POSITIONING_GET_WAIT_IN_TARGET_STEP;
+                return;
+            }
+               
+            // Deve muovere in-field fino a liberare la fotocellula
+            // e successivamente contare il numero di impulsi necessari
+            pMotor->command_sequence = FORMAT_POSITIONING_GET_TO_INFIELD_STEP;
+            return;
+               
+        case FORMAT_POSITIONING_GET_TO_INFIELD_STEP: 
+            pMotor->time_count = 0; 
+            pMotor->steps = 0; // Reset the steps to be counted for the target
+            pMotor->period = pMotor->init_period;            
+            motorOn(pMotor, MOT_TORQUE_HIGH, pMotor->direction_field);                                    
+            pMotor->command_sequence = FORMAT_POSITIONING_GET_TO_INFIELD_STEP+1;
+            return;
             
-            // Mantiene a zero gli step fiono alòl'uscita dalla fotocellula
-            if(optoGet(pMotor)) pMotor->steps = 0;
+        case FORMAT_POSITIONING_GET_TO_INFIELD_STEP+1: // Steps until the photocell is released
+            if(!isLatched(pMotor)) return ;
+            pMotor->command_sequence = FORMAT_POSITIONING_GET_TO_INFIELD_STEP+2;           
+            return;
             
-            // Ora conta gli step per concludere
+        case FORMAT_POSITIONING_GET_TO_INFIELD_STEP+2:                    
+            if(optoGet(pMotor)){
+                 
+                motorStep(pMotor, true);
+                pMotor->steps = 0;
+                return;
+            }
+
+            // VA a contare i passi verso il target
+            pMotor->command_sequence = FORMAT_POSITIONING_GET_TO_TARGET_POSITION_STEP;
+            return;
+            
+        case FORMAT_POSITIONING_GET_TO_TARGET_POSITION_STEP:  
+            
+            // Continua a contare fino ad arrivare al target
             if(pMotor->steps >= pMotor->target_steps){
-                pMotor->command_sequence++;
+                pMotor->command_sequence = FORMAT_POSITIONING_GET_WAIT_IN_TARGET_STEP;
                 return;
             }
             
-            // Steps
             motorStep(pMotor, true);
-            
-           // Handles a timeout here
-
-            return ;
+            return;
            
+        case FORMAT_POSITIONING_GET_WAIT_IN_TARGET_STEP:
         default:
             pMotor->command_sequence++;
            
-            // Keeps the torque to dissipate the rotating energy inertia
-            if(pMotor->command_sequence > 500){
+            // Fine sequenza dopo un certo tempo in cui il motore rimane in mantenimento per 
+            // assorbire l'inerzia del motore
+            if(pMotor->command_sequence > FORMAT_POSITIONING_GET_WAIT_IN_TARGET_STEP + 500){
                      motorDisable(pMotor);
                      pMotor->command_error = 0;
                      pMotor->command_running = false;

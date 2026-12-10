@@ -290,8 +290,7 @@ void light1sLoop(void){
         lightStruct.timer--;
         if(!lightStruct.timer){
             lightStruct.status = false;
-            uC_LED_ON_Clear();
-            uC_TEST_LED_Clear();
+            uC_LED_ON_Clear();          
             SystemStatusRegister.collimation_light = 0;
             encodeStatusRegister(&SystemStatusRegister);
             return;   
@@ -306,7 +305,7 @@ void lightActivation(bool status){
     if(status){
         lightStruct.timer = 20;
         uC_LED_ON_Set();
-        uC_TEST_LED_Set();
+        
         lightStruct.status = true;
         SystemStatusRegister.collimation_light = 1;
         encodeStatusRegister(&SystemStatusRegister);
@@ -327,7 +326,7 @@ void timeLightActivation(bool status, int timer){
     if(status){
         lightStruct.timer = timer;
         uC_LED_ON_Set();
-        uC_TEST_LED_Set();
+        
         lightStruct.status = true;
         SystemStatusRegister.collimation_light = 1;
         encodeStatusRegister(&SystemStatusRegister);
